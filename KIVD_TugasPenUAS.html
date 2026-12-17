@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="id">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="description" content="WebGIS aksesibilitas daya tarik wisata terhadap jaringan jalan di Kota Denpasar.">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+        <link rel="stylesheet" href="css/L.Control.Locate.min.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="css/MarkerCluster.css">
+        <link rel="stylesheet" href="css/MarkerCluster.Default.css">
+        <link rel="stylesheet" href="css/leaflet-search.css">
+        <link rel="stylesheet" href="css/leaflet.photon.css">
+        <link rel="stylesheet" href="css/leaflet-measure.css">
+        <link rel="stylesheet" href="./custom_code/custom.css">
+        <style>
+        html, body, #map {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+        }
+        :root {
+            /* Palet utama */
+            --coral: #DD716B;
+            --pink: #E7B9C6;
+            --green: #9FC76B;
+            /* Turunan tua (teks) dan muda (latar) dari palet utama */
+            --coral-dark: #A8433E;
+            --green-dark: #47691F;
+            --pink-light: #F8EBEF;
+            --green-light: #EAF3DF;
+            --ink: #2F2426;
+            --muted: #6E585D;
+            --font: "Arial Nova", Arial, Helvetica, sans-serif;
+        }
+        body { color: var(--ink); }
+        /* Semua teks memakai Times New Roman; ikon Font Awesome dikecualikan */
+        body, body *:not(.fa):not(.fas):not(.far):not(.fab) { font-family: var(--font) !important; }
+
+        /* Kartu judul dan abstrak */
+        .title-card {
+            position: absolute; z-index: 1000; top: 12px; left: 60px;
+            width: min(540px, calc(100vw - 330px));
+            background: rgba(255,255,255,0.96); border-radius: 10px;
+            border-left: 5px solid var(--coral);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.25);
+            padding: 10px 14px; box-sizing: border-box;
+        }
+        .title-card .kicker { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--coral-dark); font-weight: 700; }
+        .title-card h1 { font-size: 16px; line-height: 1.3; margin: 2px 0 4px; color: var(--coral-dark); }
+        .title-card details summary { cursor: pointer; font-size: 12px; color: var(--muted); outline: none; }
+        .title-card .tc-abstract { font-size: 12.5px; line-height: 1.5; margin: 6px 0 0; width: auto; font-weight: 400; text-align: left; white-space: normal; }
+        .title-card .tc-source { font-size: 11px; color: var(--muted); margin: 6px 0 0; }
+
+        /* Panel ringkasan dan filter */
+        .info-panel {
+            background: rgba(255,255,255,0.96); border-radius: 10px; padding: 8px 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.25); border-top: 4px solid var(--coral); width: 250px; font-size: 12px; line-height: 1.4;
+        }
+        .info-panel summary { cursor: pointer; font-weight: 700; font-size: 13px; outline: none; color: var(--coral-dark); }
+        .kpis { display: flex; gap: 6px; margin: 8px 0; }
+        .kpis div { flex: 1; background: var(--green-light); border: 1px solid var(--pink); border-radius: 8px; padding: 6px 4px; text-align: center; }
+        .kpis b { display: block; font-size: 18px; color: var(--coral-dark); }
+        .kpis span { font-size: 10.5px; color: var(--muted); }
+        .info-panel .sec { font-weight: 700; margin: 8px 0 3px; font-size: 12px; color: var(--coral-dark); border-bottom: 1px solid var(--pink); }
+        .info-panel label { display: block; cursor: pointer; margin: 2px 0; }
+        .info-panel input[type=radio] { accent-color: var(--coral); }
+        .info-panel .count { color: var(--muted); font-size: 11px; margin-top: 3px; }
+        .barrow { margin: 3px 0; }
+        .barrow .bn { display: flex; justify-content: space-between; font-size: 11.5px; }
+        .barrow .bar { height: 6px; background: var(--green-light); border-radius: 3px; overflow: hidden; }
+        .barrow .bar span { display: block; height: 100%; background: var(--green); }
+
+        /* Penanda titik wisata */
+        .pin {
+            width: 26px; height: 26px; border-radius: 50%; border: 1px solid #fff; box-sizing: border-box;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center;
+            color: #fff; font-size: 12px;
+        }
+        .pin-ya { background: #47691F; }
+        .pin-tidak { background: #A8433E; }
+        .pin.sm { display: inline-flex; width: 16px; height: 16px; font-size: 8px; vertical-align: middle; margin-right: 4px; border-width: 1px; }
+        .lg-line { display: inline-block; width: 22px; height: 0; border-top: 2px solid #4A5A6A; vertical-align: middle; margin-right: 4px; }
+
+        /* Klaster mengikuti warna tema */
+        .marker-cluster-small, .marker-cluster-medium, .marker-cluster-large { background-color: rgba(217,72,15,0.28); }
+        .marker-cluster-small div, .marker-cluster-medium div, .marker-cluster-large div { background-color: rgba(217,72,15,0.85); color: #fff; font-weight: 700; }
+
+        /* Popup (tabel atribut fitur) */
+        .leaflet-popup-content-wrapper { border-radius: 10px; border: 2px solid var(--pink); }
+        .leaflet-popup-tip { background: var(--pink); }
+        .pc { min-width: 190px; }
+        .pc-title { font-weight: 700; font-size: 15px; color: var(--coral-dark); border-bottom: 3px solid var(--coral); padding-bottom: 3px; }
+        .pc-sub { font-size: 12px; color: var(--muted); margin: 3px 0 4px; }
+        .pc-table { border-collapse: collapse; width: 100%; margin-top: 4px; border: 1px solid var(--pink); }
+        .pc-table th, .pc-table td { padding: 4px 8px; font-size: 12.5px; vertical-align: top; border-bottom: 1px solid var(--pink); }
+        .pc-table th { text-align: left; font-weight: 700; color: var(--coral-dark); background: var(--pink-light); white-space: nowrap; }
+        .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-weight: 700; font-size: 11.5px; }
+        .badge-ya { background: var(--green-light); color: var(--green-dark); border: 1px solid var(--green); }
+        .badge-tidak { background: var(--pink-light); color: var(--coral-dark); border: 1px solid var(--coral); }
+        .pc-btn { display: inline-block; margin-top: 8px; padding: 5px 12px; border-radius: 6px; background: var(--coral-dark); color: #fff !important; text-decoration: none; font-size: 12.5px; font-weight: 700; }
+        .pc-btn:hover { background: var(--coral); }
+
+        /* Widget Leaflet: zoom, lokasi, ukur, pencarian, daftar layer, skala */
+        .leaflet-bar, .leaflet-control-layers, .leaflet-control-measure, .leaflet-control-search { border: 2px solid var(--pink) !important; }
+        .leaflet-bar a, .leaflet-bar a span, .leaflet-control-measure-toggle, .leaflet-control-search .search-button { color: var(--coral-dark) !important; }
+        .leaflet-bar a:hover, .leaflet-control-measure-toggle:hover, .leaflet-control-search .search-button:hover { background-color: var(--pink-light) !important; }
+        .leaflet-control-layers { border-radius: 10px; color: var(--ink); }
+        .leaflet-control-layers input { accent-color: var(--coral); }
+        .leaflet-control-measure h3, .leaflet-control-measure a, .leaflet-control-search .search-tooltip a { color: var(--coral-dark) !important; }
+        .leaflet-control-search .search-input { border: 1px solid var(--pink); color: var(--ink); }
+        .leaflet-control-search .search-tooltip a:hover, .leaflet-control-search .search-tooltip .search-tip-select { background-color: var(--pink-light) !important; }
+        .leaflet-control-scale-line { border-color: var(--coral-dark); color: var(--coral-dark); }
+        .leaflet-container a { color: var(--coral-dark); }
+
+        @media (max-width: 650px) {
+            .title-card { width: calc(100vw - 130px); }
+            .info-panel { width: 210px; }
+        }
+        </style>
+        <title>Aksesibilitas Daya Tarik Wisata terhadap Jaringan Jalan di Kota Denpasar</title>
+    </head>
+    <body>
+        <div id="map">
+        </div>
+        <div class="title-card">
+            <div class="kicker">WebGIS KIVD B Tugas Pengganti UAS</div>
+            <h1>Aksesibilitas Daya Tarik Wisata terhadap Jaringan Jalan di Kota Denpasar</h1>
+            <details id="abstractBox" open>
+                <summary>Tentang peta ini</summary>
+                <p class="tc-abstract">WebGIS ini memetakan sebaran daya tarik wisata (titik), jaringan jalan (garis), dan batas wilayah administrasi (poligon) di Kota Denpasar untuk melihat seberapa mudah objek wisata dijangkau dari jaringan jalan. Peta membantu untuk mengenali objek wisata yang berada dekat jalan serta wilayah dengan konsentrasi objek tertinggi. WebGIS dapat digunakan untuk mencari objek, mengukur jarak dan luas, membuka popup informasi, memfilter objek berdasarkan zona jangkauan jalan 200 m, dan berganti peta dasar. <br>Raden Roro Jihan F. Z. A.<br>2406353761<br>Departemen Geografi, FMIPA, UI </p>
+                <p class="tc-source">Sumber data: Dinas Pariwisata dan DPUPR Kota Denpasar, melalui Satu Data / Geoportal Kota Denpasar.</p>
+            </details>
+        </div>
+        <script src="js/qgis2web_expressions.js"></script>
+        <script src="js/leaflet.js"></script>
+        <script src="js/L.Control.Layers.Tree.min.js"></script>
+        <script src="js/L.Control.Locate.min.js"></script>
+        <script src="js/leaflet.rotatedMarker.js"></script>
+        <script src="js/leaflet.pattern.js"></script>
+        <script src="js/leaflet-hash.js"></script>
+        <script src="js/Autolinker.min.js"></script>
+        <script src="js/rbush.min.js"></script>
+        <script src="js/labelgun.min.js"></script>
+        <script src="js/labels.js"></script>
+        <script src="js/leaflet.photon.js"></script>
+        <script src="js/leaflet-measure.js"></script>
+        <script src="js/leaflet.markercluster.js"></script>
+        <script src="js/leaflet-search.js"></script>
+        <script src="data/BatasAdministrasi_1.js"></script>
+        <script src="data/ZonaJangkauanJalan200m_2.js"></script>
+        <script src="data/JaringanJalan_3.js"></script>
+        <script src="data/DayaTarikWisata_4.js"></script>
+        <script>
+        // ---------- Peta dan kontrol dasar ----------
+        var map = L.map('map', {
+            zoomControl:false, maxZoom:28, minZoom:1
+        })
+        var hash = new L.Hash(map);
+        map.attributionControl.setPrefix('<a href="https://github.com/qgis2web/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com" title="A JS library for interactive maps">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
+        var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
+
+        var zoomControl = L.control.zoom({
+            position: 'topleft'
+        }).addTo(map);
+        L.control.locate({locateOptions: {maxZoom: 19}}).addTo(map);
+        var measureControl = new L.Control.Measure({
+            position: 'topleft',
+            primaryLengthUnit: 'meters',
+            secondaryLengthUnit: 'kilometers',
+            primaryAreaUnit: 'sqmeters',
+            secondaryAreaUnit: 'hectares'
+        });
+        measureControl.addTo(map);
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].innerHTML = '';
+        document.getElementsByClassName('leaflet-control-measure-toggle')[0].className += ' fas fa-ruler';
+        // Skala peta
+        L.control.scale({position: 'bottomleft', metric: true, imperial: false}).addTo(map);
+
+        var bounds_group = new L.featureGroup([]);
+        function setBounds() {
+            if (bounds_group.getLayers().length) {
+                map.fitBounds(bounds_group.getBounds());
+            }
+        }
+
+        // ---------- Fungsi bantu ----------
+        function val(v) {
+            return (v === null || v === undefined || v === '') ? '-' : autolinker.link(String(v));
+        }
+        function fmt(v, d) {
+            var n = Number(v);
+            if (v === null || v === undefined || v === '' || isNaN(n)) { return '-'; }
+            return n.toLocaleString('id-ID', {maximumFractionDigits: d});
+        }
+        function card(title, subtitle, rows, extra) {
+            var h = '<div class="pc"><div class="pc-title">' + title + '</div>';
+            if (subtitle) { h += '<div class="pc-sub">' + subtitle + '</div>'; }
+            h += '<table class="pc-table">';
+            rows.forEach(function(r) { h += '<tr><th>' + r[0] + '</th><td>' + r[1] + '</td></tr>'; });
+            h += '</table>' + (extra || '') + '</div>';
+            return h;
+        }
+        function highlightFeature(e) {
+            var l = e.target;
+            if (l.feature.geometry.type.indexOf('LineString') > -1) {
+                l.setStyle({color: 'rgba(255, 212, 0, 1.00)', weight: 4});
+            } else {
+                l.setStyle({fillColor: 'rgba(255, 212, 0, 1.00)', fillOpacity: 0.85, weight: 2});
+            }
+        }
+        function resetHighlight(e) {
+            for (var i in e.target._eventParents) {
+                if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                    e.target._eventParents[i].resetStyle(e.target);
+                }
+            }
+        }
+
+        // ---------- Peta dasar (basemap) ----------
+        map.createPane('pane_basemap');
+        map.getPane('pane_basemap').style.zIndex = 400;
+        var base_street = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+            pane: 'pane_basemap', maxZoom: 28, maxNativeZoom: 19,
+            attribution: 'Tiles &copy; Esri &mdash; Source: Esri, DeLorme, NAVTEQ, USGS, and others'
+        });
+        var base_imagery = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            pane: 'pane_basemap', maxZoom: 28, maxNativeZoom: 19,
+            attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'
+        });
+        var base_topo = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+            pane: 'pane_basemap', maxZoom: 28, maxNativeZoom: 19,
+            attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ, TomTom, Intermap, and others'
+        });
+        var base_osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            pane: 'pane_basemap', maxZoom: 28, maxNativeZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        });
+        map.addLayer(base_street);
+
+        // ---------- Layer 1: Batas Administrasi (poligon) ----------
+        function pop_BatasAdministrasi_1(feature, layer) {
+            layer.on({ mouseover: highlightFeature, mouseout: resetHighlight });
+            var p = feature.properties;
+            layer.bindPopup(card(
+                'Desa ' + val(p['Desa']),
+                'Kecamatan ' + val(p['Kecamatan']),
+                [['Luas (ha)', fmt(p['Luas(ha)'], 2)],
+                 ['Jumlah daya tarik wisata', fmt(p['JmlWisata'], 0)]]
+            ), { maxHeight: 400 });
+        }
+        function style_BatasAdministrasi_1_0(feature) {
+            var n = Number(feature.properties['JmlWisata']) || 0;
+            var fill = n <= 0 ? 'rgba(247,252,245,1.0)'
+                     : n <= 1 ? 'rgba(201,234,194,1.0)'
+                     : n <= 3 ? 'rgba(123,199,124,1.0)'
+                     : n <= 5 ? 'rgba(42,146,75,1.0)'
+                     :          'rgba(0,68,27,1.0)';
+            return {
+                pane: 'pane_BatasAdministrasi_1',
+                opacity: 1,
+                color: 'rgba(60,60,60,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 0.8,
+                fill: true,
+                fillOpacity: 0.6,
+                fillColor: fill,
+                interactive: true,
+            };
+        }
+        map.createPane('pane_BatasAdministrasi_1');
+        map.getPane('pane_BatasAdministrasi_1').style.zIndex = 401;
+        map.getPane('pane_BatasAdministrasi_1').style['mix-blend-mode'] = 'normal';
+        var layer_BatasAdministrasi_1 = new L.geoJson(json_BatasAdministrasi_1, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_BatasAdministrasi_1',
+            layerName: 'layer_BatasAdministrasi_1',
+            pane: 'pane_BatasAdministrasi_1',
+            onEachFeature: pop_BatasAdministrasi_1,
+            style: style_BatasAdministrasi_1_0,
+        });
+        bounds_group.addLayer(layer_BatasAdministrasi_1);
+        map.addLayer(layer_BatasAdministrasi_1);
+
+        // ---------- Layer 2: Zona Jangkauan Jalan 200 m (poligon buffer) ----------
+        // Dibuat tidak interaktif agar klik tetap sampai ke popup desa di bawahnya.
+        function style_ZonaJangkauanJalan200m_2_0() {
+            return {
+                pane: 'pane_ZonaJangkauanJalan200m_2',
+                opacity: 1,
+                color: 'rgba(30,67,101,0.35)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(59,130,196,0.28)',
+                interactive: false,
+            }
+        }
+        map.createPane('pane_ZonaJangkauanJalan200m_2');
+        map.getPane('pane_ZonaJangkauanJalan200m_2').style.zIndex = 402;
+        map.getPane('pane_ZonaJangkauanJalan200m_2').style['mix-blend-mode'] = 'normal';
+        var layer_ZonaJangkauanJalan200m_2 = new L.geoJson(json_ZonaJangkauanJalan200m_2, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_ZonaJangkauanJalan200m_2',
+            layerName: 'layer_ZonaJangkauanJalan200m_2',
+            pane: 'pane_ZonaJangkauanJalan200m_2',
+            style: style_ZonaJangkauanJalan200m_2_0,
+        });
+        bounds_group.addLayer(layer_ZonaJangkauanJalan200m_2);
+        map.addLayer(layer_ZonaJangkauanJalan200m_2);
+
+        // ---------- Layer 3: Jaringan Jalan (garis) ----------
+        function pop_JaringanJalan_3(feature, layer) {
+            layer.on({ mouseover: highlightFeature, mouseout: resetHighlight });
+            var p = feature.properties;
+            var nama = (p['NamaJalan'] === null || p['NamaJalan'] === undefined || p['NamaJalan'] === '') ? 'Ruas jalan tanpa nama' : val(p['NamaJalan']);
+            layer.bindPopup(card(
+                nama,
+                'Jaringan jalan',
+                [['Kecamatan', val(p['Kecamatan'])],
+                 ['Desa', val(p['Desa'])],
+                 ['Status', val(p['Status'])],
+                 ['Fungsi', val(p['Fungsi'])],
+                 ['Panjang ruas', fmt(p['PanjangJln'], 2)]]
+            ), { maxHeight: 400 });
+        }
+        function style_JaringanJalan_3_0() {
+            return {
+                pane: 'pane_JaringanJalan_3',
+                opacity: 1,
+                color: 'rgba(74,90,106,1.0)',
+                dashArray: '',
+                lineCap: 'round',
+                lineJoin: 'round',
+                weight: 1.3,
+                fillOpacity: 0,
+                interactive: true,
+            }
+        }
+        map.createPane('pane_JaringanJalan_3');
+        map.getPane('pane_JaringanJalan_3').style.zIndex = 403;
+        map.getPane('pane_JaringanJalan_3').style['mix-blend-mode'] = 'normal';
+        var layer_JaringanJalan_3 = new L.geoJson(json_JaringanJalan_3, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_JaringanJalan_3',
+            layerName: 'layer_JaringanJalan_3',
+            pane: 'pane_JaringanJalan_3',
+            onEachFeature: pop_JaringanJalan_3,
+            style: style_JaringanJalan_3_0,
+        });
+        bounds_group.addLayer(layer_JaringanJalan_3);
+        map.addLayer(layer_JaringanJalan_3);
+
+        // ---------- Layer 4: Daya Tarik Wisata (titik) ----------
+        function wisataIcon(zona) {
+            return L.divIcon({
+                className: '',
+                html: '<div class="pin ' + (zona === 'Ya' ? 'pin-ya' : 'pin-tidak') + '"><i class="fas fa-camera"></i></div>',
+                iconSize: [26, 26],
+                iconAnchor: [13, 13],
+                popupAnchor: [0, -12]
+            });
+        }
+        function pop_DayaTarikWisata_4(feature, layer) {
+            var p = feature.properties;
+            var ya = p['DalamZona'] === 'Ya';
+            var badge = '<span class="badge ' + (ya ? 'badge-ya' : 'badge-tidak') + '">' + (ya ? 'Ya' : 'Tidak') + '</span>';
+            var c = feature.geometry.coordinates;
+            if (Array.isArray(c[0])) { c = c[0]; }
+            var rute = '<a class="pc-btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + c[1] + ',' + c[0] + '"><i class="fas fa-route"></i> Rute ke lokasi</a>';
+            layer.bindPopup(card(
+                val(p['NamaWisata']),
+                'Daya tarik wisata',
+                [['Alamat', val(p['Alamat'])],
+                 ['Dalam zona 200 m dari jalan', badge]],
+                rute
+            ), { maxHeight: 400 });
+        }
+        map.createPane('pane_DayaTarikWisata_4');
+        map.getPane('pane_DayaTarikWisata_4').style.zIndex = 404;
+        map.getPane('pane_DayaTarikWisata_4').style['mix-blend-mode'] = 'normal';
+        var layer_DayaTarikWisata_4 = new L.geoJson(json_DayaTarikWisata_4, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_DayaTarikWisata_4',
+            layerName: 'layer_DayaTarikWisata_4',
+            pane: 'pane_DayaTarikWisata_4',
+            onEachFeature: pop_DayaTarikWisata_4,
+            pointToLayer: function (feature, latlng) {
+                return L.marker(latlng, {
+                    pane: 'pane_DayaTarikWisata_4',
+                    icon: wisataIcon(feature.properties['DalamZona']),
+                    interactive: true,
+                    title: feature.properties['NamaWisata'] || ''
+                });
+            },
+        });
+        var cluster_DayaTarikWisata_4 = new L.MarkerClusterGroup({showCoverageOnHover: false,
+            spiderfyDistanceMultiplier: 2, maxClusterRadius: 45});
+        cluster_DayaTarikWisata_4.addLayer(layer_DayaTarikWisata_4);
+        bounds_group.addLayer(layer_DayaTarikWisata_4);
+        cluster_DayaTarikWisata_4.addTo(map);
+
+        // ---------- Daftar layer dan legenda ----------
+        var overlaysTree = [
+            {label: 'Daya Tarik Wisata<br /><div style="margin-left:4px">'
+                + '<span class="pin pin-ya sm"><i class="fas fa-camera"></i></span> Dalam zona 200 m dari jalan<br />'
+                + '<span class="pin pin-tidak sm"><i class="fas fa-camera"></i></span> Di luar zona 200 m</div>', layer: cluster_DayaTarikWisata_4},
+            {label: '<span class="lg-line"></span> Jaringan Jalan', layer: layer_JaringanJalan_3},
+            {label: '<img src="legend/ZonaJangkauanJalan200m_2.png" /> Zona Jangkauan Jalan 200 m', layer: layer_ZonaJangkauanJalan200m_2},
+            {label: 'Batas Administrasi<br /><small>Jumlah wisata per desa</small><table><tr><td style="text-align: center;"><img src="legend/BatasAdministrasi_1_00.png" /></td><td>0</td></tr><tr><td style="text-align: center;"><img src="legend/BatasAdministrasi_1_11.png" /></td><td>1</td></tr><tr><td style="text-align: center;"><img src="legend/BatasAdministrasi_1_232.png" /></td><td>2 - 3</td></tr><tr><td style="text-align: center;"><img src="legend/BatasAdministrasi_1_453.png" /></td><td>4 - 5</td></tr><tr><td style="text-align: center;"><img src="legend/BatasAdministrasi_1_674.png" /></td><td>6 atau lebih</td></tr></table>', layer: layer_BatasAdministrasi_1},
+            {label: 'Peta Dasar', collapsed: true, children: [
+                {label: 'Esri Street Map', layer: base_street, radioGroup: 'bm'},
+                {label: 'Esri Citra Satelit', layer: base_imagery, radioGroup: 'bm'},
+                {label: 'Esri Topografi', layer: base_topo, radioGroup: 'bm'},
+                {label: 'OpenStreetMap (online saja, bisa kosong dari file lokal)', layer: base_osm, radioGroup: 'bm'},
+            ]},
+        ]
+        var lay = L.control.layers.tree(null, overlaysTree,{
+            collapsed: false,
+        });
+        lay.addTo(map);
+		document.addEventListener("DOMContentLoaded", function() {
+            // set new Layers List height which considers toggle icon
+            function newLayersListHeight() {
+                var layerScrollbarElement = document.querySelector('.leaflet-control-layers-scrollbar');
+                if (layerScrollbarElement) {
+                    var layersListElement = document.querySelector('.leaflet-control-layers-list');
+                    var originalHeight = layersListElement.style.height 
+                        || window.getComputedStyle(layersListElement).height;
+                    var newHeight = parseFloat(originalHeight) - 50;
+                    layersListElement.style.height = newHeight + 'px';
+                }
+            }
+            var isLayersListExpanded = true;
+            var controlLayersElement = document.querySelector('.leaflet-control-layers');
+            var toggleLayerControl = document.querySelector('.leaflet-control-layers-toggle');
+            // toggle Collapsed/Expanded and apply new Layers List height
+            toggleLayerControl.addEventListener('click', function() {
+                if (isLayersListExpanded) {
+                    controlLayersElement.classList.remove('leaflet-control-layers-expanded');
+                } else {
+                    controlLayersElement.classList.add('leaflet-control-layers-expanded');
+                }
+                isLayersListExpanded = !isLayersListExpanded;
+                newLayersListHeight()
+            });	
+			// apply new Layers List height if toggle layerstree
+			if (controlLayersElement) {
+				controlLayersElement.addEventListener('click', function(event) {
+					var toggleLayerHeaderPointer = event.target.closest('.leaflet-layerstree-header-pointer span');
+					if (toggleLayerHeaderPointer) {
+						newLayersListHeight();
+					}
+				});
+			}
+            // Collapsed/Expanded at Start to apply new height
+            setTimeout(function() {
+                toggleLayerControl.click();
+            }, 10);
+            setTimeout(function() {
+                toggleLayerControl.click();
+            }, 10);
+            // Collapsed touch/small screen
+            var isSmallScreen = window.innerWidth < 650;
+            if (isSmallScreen) {
+                setTimeout(function() {
+                    controlLayersElement.classList.remove('leaflet-control-layers-expanded');
+                    isLayersListExpanded = !isLayersListExpanded;
+                }, 500);
+                document.getElementById('abstractBox').removeAttribute('open');
+            }  
+        });       
+        setBounds();
+
+        // ---------- Pencarian nama wisata ----------
+        var searchCtrl = new L.Control.Search({
+            layer: cluster_DayaTarikWisata_4,
+            initial: false,
+            zoom: 17,
+            textPlaceholder: 'Cari nama wisata...',
+            hideMarkerOnCollapse: true,
+            propertyName: 'NamaWisata'});
+        searchCtrl.on('search:locationfound', function(e) {
+            if (e.layer && e.layer._popup) { e.layer.openPopup(); }
+        });
+        map.addControl(searchCtrl);
+        if (typeof url === 'undefined') {
+            document.getElementsByClassName('search-button')[0].className += ' fa fa-binoculars';
+        } else {
+            document.getElementsByClassName('search-button')[1].className += ' fa fa-binoculars';
+        }
+
+        // ---------- Widget analisis mini: ringkasan, filter zona, jumlah per kecamatan ----------
+        var allWisata = layer_DayaTarikWisata_4.getLayers();
+        var nTotal = allWisata.length;
+        var nYa = allWisata.filter(function(m) { return m.feature.properties['DalamZona'] === 'Ya'; }).length;
+        var persenYa = nTotal ? Math.round(nYa / nTotal * 100) : 0;
+
+        var perKec = {};
+        json_BatasAdministrasi_1.features.forEach(function(f) {
+            var k = f.properties['Kecamatan'] || 'Tidak diketahui';
+            perKec[k] = (perKec[k] || 0) + (Number(f.properties['JmlWisata']) || 0);
+        });
+        var kecList = Object.keys(perKec).map(function(k) { return {k: k, n: perKec[k]}; })
+            .sort(function(a, b) { return b.n - a.n; });
+        var maxKec = Math.max(1, kecList.length ? kecList[0].n : 1);
+        var kecHtml = kecList.map(function(o) {
+            return '<div class="barrow"><div class="bn"><span>' + o.k + '</span><b>' + o.n + '</b></div>'
+                 + '<div class="bar"><span style="width:' + Math.round(o.n / maxKec * 100) + '%"></span></div></div>';
+        }).join('');
+
+        function applyFilter(mode) {
+            var shown = allWisata.filter(function(m) {
+                var z = m.feature.properties['DalamZona'];
+                return mode === 'all' || (mode === 'ya' && z === 'Ya') || (mode === 'tidak' && z === 'Tidak');
+            });
+            cluster_DayaTarikWisata_4.clearLayers();
+            cluster_DayaTarikWisata_4.addLayers(shown);
+            document.getElementById('filterCount').textContent = 'Menampilkan ' + shown.length + ' dari ' + nTotal + ' objek';
+        }
+
+        var panel = L.control({position: 'bottomleft'});
+        panel.onAdd = function() {
+            var div = L.DomUtil.create('div', 'info-panel');
+            div.innerHTML = '<details id="infoBox" open><summary>Ringkasan &amp; Filter</summary>'
+                + '<div class="kpis">'
+                + '<div><b>' + nTotal + '</b><span>objek wisata</span></div>'
+                + '<div><b>' + nYa + '</b><span>dalam zona 200 m</span></div>'
+                + '<div><b>' + persenYa + '%</b><span>terjangkau jalan</span></div></div>'
+                + '<div class="sec">Filter objek wisata</div>'
+                + '<label><input type="radio" name="zf" value="all" checked> Semua objek</label>'
+                + '<label><input type="radio" name="zf" value="ya"> Dalam zona 200 m dari jalan</label>'
+                + '<label><input type="radio" name="zf" value="tidak"> Di luar zona 200 m</label>'
+                + '<div class="count" id="filterCount">Menampilkan ' + nTotal + ' dari ' + nTotal + ' objek</div>'
+                + '<div class="sec">Jumlah wisata per kecamatan</div>' + kecHtml
+                + '</details>';
+            L.DomEvent.disableClickPropagation(div);
+            L.DomEvent.disableScrollPropagation(div);
+            div.addEventListener('change', function(e) {
+                if (e.target && e.target.name === 'zf') { applyFilter(e.target.value); }
+            });
+            return div;
+        };
+        panel.addTo(map);
+        if (window.innerWidth < 650) {
+            document.getElementById('infoBox').removeAttribute('open');
+        }
+        </script>        
+        <script src="./custom_code/custom.js"></script>
+    </body>
+</html>
